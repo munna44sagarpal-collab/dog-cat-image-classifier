@@ -1,9 +1,0 @@
-fastapi
-uvicorn
-python-multipart
-pillow
-numpy
-torch
-torchvision
-keras
-tensorflow
