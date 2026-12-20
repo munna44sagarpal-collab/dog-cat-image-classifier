@@ -1,0 +1,6 @@
+streamlit>=1.40
+tensorflow-cpu==2.19.0
+numpy<2.2
+pillow>=10.0
+# IMPORTANT: replace the tensorflow-cpu version above with the one you trained with.
+# In your notebook run:  import tensorflow as tf; print(tf.__version__)
