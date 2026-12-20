@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cat vs. Dog Classifier</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.6rem;
+    }
+
+    p.subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    .drop-zone input { display: none; }
+
+    #preview {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 10px;
+      margin-top: 16px;
+      display: none;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .controls {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .controls label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .controls input[type="number"],
+    .controls input[type="range"] {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .checkbox-row {
+      grid-column: 1 / -1;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      margin-top: 18px;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .result {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .result h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+    }
+
+    .bar-group {
+      margin-bottom: 10px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.35s ease;
+    }
+
+    .error {
+      margin-top: 14px;
+      color: #b91c1c;
+      font-size: 0.9rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🐾 Cat vs. Dog Classifier</h1>
+    <p class="subtitle">Upload an image to classify it using your <code>model.pkl</code> backend.</p>
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" />
+      <p id="dropText">Click to choose an image or drag and drop it here</p>
+      <img id="preview" alt="Uploaded preview" />
+    </div>
+
+    <div class="controls">
+      <label>
+        Input width
+        <input type="number" id="imgWidth" value="224" min="32" max="1024" step="16" />
+      </label>
+      <label>
+        Input height
+        <input type="number" id="imgHeight" value="224" min="32" max="1024" step="16" />
+      </label>
+      <label style="grid-column: 1 / -1;">
+        Dog threshold: <span id="threshVal">0.50</span>
+        <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.50" />
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="channelsFirst" />
+        Channels-first (PyTorch NCHW)
+      </label>
+    </div>
+
+    <button id="classifyBtn" disabled>Classify Image</button>
+
+    <div class="error" id="errorBox"></div>
+
+    <div class="result" id="resultBox">
+      <h2 id="predictionText">Prediction: —</h2>
+      <div class="bar-group">
+        <div class="bar-label">
+          <span>Cat</span>
+          <span id="catPct">0.0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="catBar"></div></div>
+      </div>
+      <div class="bar-group" style="margin-bottom: 0;">
+        <div class="bar-label">
+          <span>Dog</span>
+          <span id="dogPct">0.0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="dogBar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "/predict"; // Point to your FastAPI/Flask endpoint serving model.pkl
+
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const dropText = document.getElementById("dropText");
+    const preview = document.getElementById("preview");
+    const classifyBtn = document.getElementById("classifyBtn");
+    const resultBox = document.getElementById("resultBox");
+    const errorBox = document.getElementById("errorBox");
+    const threshold = document.getElementById("threshold");
+    const threshVal = document.getElementById("threshVal");
+
+    let selectedFile = null;
+
+    threshold.addEventListener("input", () => {
+      threshVal.textContent = Number(threshold.value).toFixed(2);
+    });
+
+    dropZone.addEventListener("click", () => fileInput.click());
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("dragover");
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+      selectedFile = file;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      dropText.textContent = file.name;
+      classifyBtn.disabled = false;
+      resultBox.style.display = "none";
+      errorBox.style.display = "none";
+    }
+
+    classifyBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+
+      classifyBtn.disabled = true;
+      classifyBtn.textContent = "Classifying...";
+      errorBox.style.display = "none";
+      resultBox.style.display = "none";
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      formData.append("width", document.getElementById("imgWidth").value);
+      formData.append("height", document.getElementById("imgHeight").value);
+      formData.append("channels_first", document.getElementById("channelsFirst").checked);
+      formData.append("threshold", threshold.value);
+
+      try {
+        const res = await fetch(API_URL, { method: "POST", body: formData });
+        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+
+        // Expected JSON: { "label": "Dog", "cat_prob": 0.12, "dog_prob": 0.88 }
+        const data = await res.json();
+        const catPct = (data.cat_prob * 100).toFixed(1) + "%";
+        const dogPct = (data.dog_prob * 100).toFixed(1) + "%";
+
+        document.getElementById("predictionText").textContent = `Prediction: ${data.label}`;
+        document.getElementById("catPct").textContent = catPct;
+        document.getElementById("dogPct").textContent = dogPct;
+        document.getElementById("catBar").style.width = catPct;
+        document.getElementById("dogBar").style.width = dogPct;
+        resultBox.style.display = "block";
+      } catch (err) {
+        errorBox.textContent = `Inference failed: ${err.message}. Make sure your /predict backend is running.`;
+        errorBox.style.display = "block";
+      } finally {
+        classifyBtn.disabled = false;
+        classifyBtn.textContent = "Classify Image";
+      }
+    });
+  </script>
+</body>
+</html>
+
